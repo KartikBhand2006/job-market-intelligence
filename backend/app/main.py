@@ -1,3 +1,4 @@
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -9,15 +10,22 @@ app = FastAPI(
     description="India Data Analyst Job Market Backend",
     version="1.0.0"
 )
+
+# CORS Configuration
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        "https://kartikbhand2006.github.io"
+        "http://127.0.0.1:5500",
+        "http://localhost:5500",
+        "https://kartikbhand2006.github.io",
+        "null"
     ],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
 class Job(BaseModel):
     job_title: str
     company: str
@@ -26,19 +34,23 @@ class Job(BaseModel):
     salary: str
     experience: str
 
+
 @app.get("/")
 def home():
     return {"message": "Job Market Intelligence Backend is running"}
 
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
 
 @app.get("/db-test")
 def db_test():
     connection = get_db_connection()
     connection.close()
     return {"database": "Connected Successfully"}
+
 
 @app.post("/jobs")
 def add_job(job: Job):
@@ -84,6 +96,8 @@ def get_jobs():
         "total_jobs": len(jobs),
         "jobs": jobs
     }
+
+
 @app.get("/jobs/analytics")
 def job_analytics():
     connection = get_db_connection()
@@ -92,10 +106,14 @@ def job_analytics():
     cursor.execute("SELECT COUNT(*) AS total_jobs FROM jobs")
     total = cursor.fetchone()
 
-    cursor.execute("SELECT COUNT(DISTINCT company) AS total_companies FROM jobs")
+    cursor.execute(
+        "SELECT COUNT(DISTINCT company) AS total_companies FROM jobs"
+    )
     companies = cursor.fetchone()
 
-    cursor.execute("SELECT location, COUNT(*) AS job_count FROM jobs GROUP BY location")
+    cursor.execute(
+        "SELECT location, COUNT(*) AS job_count FROM jobs GROUP BY location"
+    )
     locations = cursor.fetchall()
 
     cursor.close()
@@ -106,6 +124,8 @@ def job_analytics():
         "total_companies": companies["total_companies"],
         "jobs_by_location": locations
     }
+
+
 @app.get("/jooble/jobs")
 def get_jooble_jobs(
     keyword: str = "Data Analyst",

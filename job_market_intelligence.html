@@ -100,4 +100,26 @@ $("nav").addEventListener("click",e=>{let b=e.target.closest("button[data-page]"
 $("eligibleJob").addEventListener("change",checkEligibility);$("csvFile").addEventListener("change",e=>{if(e.target.files[0])importCSV(e.target.files[0]);e.target.value=""});
 try{let saved=JSON.parse(localStorage.getItem("jobIntelDataset")||"null");if(Array.isArray(saved)&&saved.length)jobs=saved}catch(e){}
 loadProfile();refreshAll();
+const API_URL = "https://job-market-intelligence-api.onrender.com";
+
+async function loadLiveJobs() {
+    try {
+        const response = await fetch(
+            `${API_URL}/jooble/jobs?keyword=Data Analyst&location=India`
+        );
+
+        if (!response.ok) throw new Error("API Error");
+
+       const data = await response.json();
+
+console.log("API STATUS:", response.status);
+console.log("LIVE JOB DATA:", data);
+console.log("JOBS ARRAY:", data.jobs);
+
+    } catch (error) {
+        console.error("Backend Error:", error);
+    }
+}
+
+loadLiveJobs();
 </script></body></html>
