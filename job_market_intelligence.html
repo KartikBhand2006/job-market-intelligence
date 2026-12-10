@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <link rel="icon" href="data:,">
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Job Market Intelligence & Skill Gap Analyzer</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -102,24 +103,53 @@ try{let saved=JSON.parse(localStorage.getItem("jobIntelDataset")||"null");if(Arr
 loadProfile();refreshAll();
 const API_URL = "https://job-market-intelligence-api.onrender.com";
 
+
 async function loadLiveJobs() {
     try {
         const response = await fetch(
             `${API_URL}/jooble/jobs?keyword=Data Analyst&location=India`
         );
 
-        if (!response.ok) throw new Error("API Error");
+        if (!response.ok) {
+            throw new Error("API Error: " + response.status);
+        }
 
-       const data = await response.json();
+        const data = await response.json();
 
-console.log("API STATUS:", response.status);
-console.log("LIVE JOB DATA:", data);
-console.log("JOBS ARRAY:", data.jobs);
+        console.log("API STATUS:", response.status);
+        console.log("LIVE JOB DATA:", data);
+        console.log("JOBS ARRAY:", data.jobs);
+
+        if (!Array.isArray(data.jobs)) {
+            throw new Error("Invalid jobs data");
+        }
+
+        jobs = data.jobs.map((j, index) => ({
+            id: index + 1,
+            title: j.title || "Not specified",
+            company: j.company || "Not specified",
+            location: j.location || "India",
+            experience: j.experience || "Not specified",
+            education: j.education || "Not specified",
+            skills: Array.isArray(j.skills) ? j.skills : [],
+            tools: [],
+            salary: Number(j.salary) || 0,
+            mode: j.mode || "Not specified",
+            description: j.description || "",
+            applyUrl: j.link || ""
+        }));
+
+        $("dataBadge").textContent = "● Live API dataset";
+
+        refreshAll();
+
+        console.log("Dashboard updated:", jobs.length, "jobs");
 
     } catch (error) {
         console.error("Backend Error:", error);
     }
 }
+
 
 loadLiveJobs();
 </script></body></html>
