@@ -152,7 +152,320 @@ async function loadLiveJobs() {
 
 
 loadLiveJobs();
-    setInterval(loadLiveJobs, 300000);
-</script></body></html>
-loadProfile();refreshAll();
+setInterval(loadLiveJobs, 300000);
+
+// ==========================================
+// AUTH + PROFILE + CV UPLOAD INTEGRATION
+// ==========================================
+
+let currentUser = JSON.parse(localStorage.getItem("jobIntelUser") || "null");
+
+const authStyle = document.createElement("style");
+authStyle.textContent = `
+#accountPanel {
+ position:fixed;inset:0;background:#081225;z-index:9999;
+ display:none;overflow:auto;padding:20px;
+}
+.authBox {
+ max-width:650px;margin:30px auto;background:#101d35;
+ border:1px solid #263958;border-radius:15px;padding:25px;
+}
+.authBox input,.authBox textarea {
+ width:100%;margin:7px 0 14px;
+ background:#0b172b;color:white;border:1px solid #2b4162;
+ border-radius:8px;padding:11px;
+}
+.authBox h2 {color:#35c5df}
+.authBox label {color:#91a4c4}
+.authActions {display:flex;gap:10px;flex-wrap:wrap}
+.authMessage {margin:12px 0;color:#34d399}
+`;
+document.head.appendChild(authStyle);
+
+const accountPanel = document.createElement("div");
+accountPanel.id = "accountPanel";
+accountPanel.innerHTML = `
+<div class="authBox">
+ <div style="display:flex;justify-content:space-between">
+  <h2>◈ Job Intelligence Account</h2>
+  <button onclick="closeAccount()">✕</button>
+ </div>
+
+ <div id="authArea">
+  <h3>Login / Register</h3>
+
+  <label>Name (Register only)</label>
+  <input id="authName" placeholder="Full name">
+
+  <label>Email</label>
+  <input id="authEmail" type="email" placeholder="Email address">
+
+  <label>Password</label>
+  <input id="authPassword" type="password" placeholder="Password">
+
+  <div class="authActions">
+   <button onclick="registerAccount()">Register</button>
+   <button onclick="loginAccount()">Login</button>
+  </div>
+ </div>
+
+ <div id="userArea" style="display:none">
+  <h3>My Profile</h3>
+
+  <label>Full Name</label>
+  <input id="profileName">
+
+  <label>Phone</label>
+  <input id="profilePhone">
+
+  <label>Education</label>
+  <input id="profileEducation">
+
+  <label>Skills</label>
+  <textarea id="profileSkills"></textarea>
+
+  <label>Experience</label>
+  <input id="profileExperience">
+
+  <label>Preferred Job</label>
+  <input id="profileJob">
+
+  <label>Preferred Location</label>
+  <input id="profileLocation">
+
+  <div class="authActions">
+   <button onclick="saveBackendProfile()">Save Profile</button>
+   <button class="secondary" onclick="getBackendProfile()">Load Profile</button>
+  </div>
+
+  <hr style="border-color:#263958;margin:20px 0">
+
+  <h3>Upload Resume / CV</h3>
+  <input type="file" id="cvFile" accept=".pdf,.doc,.docx">
+  <button onclick="uploadBackendCV()">Upload CV</button>
+
+  <div id="cvMessage" class="authMessage"></div>
+
+  <hr style="border-color:#263958;margin:20px 0">
+
+  <button class="danger" onclick="logoutAccount()">Logout</button>
+ </div>
+
+ <div id="accountMessage" class="authMessage"></div>
+</div>
+`;
+document.body.appendChild(accountPanel);
+
+// Add account button
+const accountButton = document.createElement("button");
+accountButton.className = "secondary";
+accountButton.textContent = "♙ Login / Profile";
+accountButton.onclick = openAccount;
+document.querySelector(".actions").appendChild(accountButton);
+
+function openAccount() {
+ accountPanel.style.display = "block";
+ updateAccountView();
+}
+
+function closeAccount() {
+ accountPanel.style.display = "none";
+}
+
+function showMessage(message) {
+ document.getElementById("accountMessage").textContent = message;
+}
+
+function updateAccountView() {
+ const loggedIn = currentUser && currentUser.id;
+
+ document.getElementById("authArea").style.display =
+  loggedIn ? "none" : "block";
+
+ document.getElementById("userArea").style.display =
+  loggedIn ? "block" : "none";
+
+ if (loggedIn) {
+  getBackendProfile();
+ }
+}
+
+async function registerAccount() {
+ try {
+  const name = document.getElementById("authName").value.trim();
+  const email = document.getElementById("authEmail").value.trim();
+  const password = document.getElementById("authPassword").value;
+
+  if (!name || !email || !password) {
+   showMessage("Please enter name, email and password.");
+   return;
+  }
+
+  const response = await fetch(`${API_URL}/register`, {
+   method: "POST",
+   headers: {"Content-Type":"application/json"},
+   body: JSON.stringify({name,email,password})
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) throw new Error(data.detail || "Registration failed");
+
+  showMessage("Registration successful! Please login.");
+
+ } catch(error) {
+  showMessage(error.message);
+ }
+}
+
+async function loginAccount() {
+ try {
+  const email = document.getElementById("authEmail").value.trim();
+  const password = document.getElementById("authPassword").value;
+
+  const response = await fetch(`${API_URL}/login`, {
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({email,password})
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) throw new Error(data.detail || "Login failed");
+
+  if (!data.user || !data.user.id) {
+   throw new Error("User information missing in response");
+  }
+
+  currentUser = data.user;
+
+  localStorage.setItem("jobIntelUser", JSON.stringify(currentUser));
+
+  showMessage("Login successful!");
+  updateAccountView();
+
+ } catch(error) {
+  showMessage(error.message);
+ }
+}
+
+async function saveBackendProfile() {
+ try {
+  if (!currentUser) throw new Error("Please login first.");
+
+  const profileData = {
+   full_name: document.getElementById("profileName").value,
+   phone: document.getElementById("profilePhone").value,
+   education: document.getElementById("profileEducation").value,
+   skills: document.getElementById("profileSkills").value,
+   experience: document.getElementById("profileExperience").value,
+   preferred_job: document.getElementById("profileJob").value,
+   preferred_location: document.getElementById("profileLocation").value
+  };
+
+  const response = await fetch(
+   `${API_URL}/profile/${currentUser.id}`,
+   {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify(profileData)
+   }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) throw new Error(data.detail || "Profile save failed");
+
+  // Also update existing dashboard profile
+  profile = {
+   name: profileData.full_name,
+   education: profileData.education,
+   experience: profileData.experience,
+   location: profileData.preferred_location,
+   skills: profileData.skills,
+   goal: profileData.preferred_job
+  };
+
+  localStorage.setItem("jobIntelProfile", JSON.stringify(profile));
+  loadProfile();
+  renderRecommendations();
+  initSkillChecks();
+
+  showMessage("Profile saved successfully!");
+
+ } catch(error) {
+  showMessage(error.message);
+ }
+}
+
+async function getBackendProfile() {
+ try {
+  if (!currentUser) return;
+
+  const response = await fetch(
+   `${API_URL}/profile/${currentUser.id}`
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) throw new Error(data.detail || "Profile not found");
+
+  const p = data.profile || data;
+
+  document.getElementById("profileName").value = p.full_name || "";
+  document.getElementById("profilePhone").value = p.phone || "";
+  document.getElementById("profileEducation").value = p.education || "";
+  document.getElementById("profileSkills").value = p.skills || "";
+  document.getElementById("profileExperience").value = p.experience || "";
+  document.getElementById("profileJob").value = p.preferred_job || "";
+  document.getElementById("profileLocation").value = p.preferred_location || "";
+
+  showMessage("Profile loaded successfully!");
+
+ } catch(error) {
+  showMessage(error.message);
+ }
+}
+
+async function uploadBackendCV() {
+ try {
+  if (!currentUser) throw new Error("Please login first.");
+
+  const file = document.getElementById("cvFile").files[0];
+
+  if (!file) throw new Error("Please select your CV.");
+
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await fetch(
+   `${API_URL}/upload-cv/${currentUser.id}`,
+   {
+    method:"POST",
+    body:formData
+   }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) throw new Error(data.detail || "CV upload failed");
+
+  document.getElementById("cvMessage").textContent =
+   "CV uploaded successfully!";
+
+ } catch(error) {
+  document.getElementById("cvMessage").textContent = error.message;
+ }
+}
+
+function logoutAccount() {
+ currentUser = null;
+ localStorage.removeItem("jobIntelUser");
+ updateAccountView();
+ showMessage("Logged out successfully.");
+}
+
+// Restore account state on page reload
+updateAccountView();
+
 </script></body></html>
